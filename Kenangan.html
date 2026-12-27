@@ -1,0 +1,2509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kenangan</title>
+
+  <!-- Google Fonts: Cormorant Garamond & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Three.js via ES Modules -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #11100f;
+      --glass: rgba(18, 17, 16, 0.72);
+      --glass-strong: rgba(18, 17, 16, 0.88);
+      --border: rgba(255, 244, 228, 0.16);
+      --border-hover: rgba(255, 244, 228, 0.36);
+      --text: #f7f1e6;
+      --muted: #c9beae;
+      --accent: #ecd4ad;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-world {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #canvas-world:active {
+      cursor: grabbing;
+    }
+
+    /* Glassmorphism hangat */
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.34);
+    }
+
+    /* Tombol lega & berkelas */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 44px;
+      padding: 11px 22px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 244, 228, 0.06);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: 0.015em;
+      cursor: pointer;
+      transition: background 0.22s ease, border-color 0.22s ease, transform 0.16s ease, box-shadow 0.22s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: rgba(255, 244, 228, 0.14);
+      border-color: var(--border-hover);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+    }
+    .btn:active {
+      transform: scale(0.97);
+    }
+    .btn.active {
+      background: rgba(236, 212, 173, 0.22);
+      border-color: rgba(236, 212, 173, 0.55);
+      color: #fffaf0;
+    }
+    .btn-icon {
+      width: 44px;
+      min-width: 44px;
+      height: 44px;
+      padding: 0;
+      font-size: 16px;
+    }
+
+    /* Layar Pembuka (Intro Overlay) */
+    #intro {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 42%, #241f1a 0%, #12100e 78%);
+      transition: opacity 0.8s ease;
+    }
+    #intro.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .intro-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(60px, 10vw, 96px);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      line-height: 1;
+      color: var(--text);
+    }
+    .intro-sub {
+      margin-top: 16px;
+      font-size: 15.5px;
+      font-weight: 300;
+      line-height: 1.7;
+      color: var(--muted);
+      max-width: 440px;
+    }
+    #enter-btn {
+      margin-top: 38px;
+      min-height: 52px;
+      padding: 14px 44px;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      background: rgba(236, 212, 173, 0.16);
+      border-color: rgba(236, 212, 173, 0.45);
+    }
+    #enter-btn:hover {
+      background: rgba(236, 212, 173, 0.26);
+    }
+
+    /* HUD Atas Kiri */
+    #hud-left {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+    #hud-left.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .brand-name {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 32px;
+      font-weight: 500;
+      line-height: 1;
+      color: var(--text);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+    }
+    .area-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+
+    /* HUD Atas Kanan */
+    #hud-right {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+    #hud-right.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Deskripsi Typewriter di Atas (Anti-Halang Foto) */
+    #typewriter-box {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translate(-50%, -18px);
+      z-index: 32;
+      width: min(640px, calc(100vw - 36px));
+      padding: 16px 24px;
+      border-radius: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      cursor: pointer;
+    }
+    #typewriter-box.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
+    }
+    .tw-header {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .tw-name {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.05;
+      color: var(--text);
+    }
+    .tw-role {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+    .tw-body {
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: #f0e8db;
+      min-height: 24px;
+    }
+    .tw-caret {
+      display: inline-block;
+      width: 2px;
+      height: 15px;
+      background: var(--accent);
+      margin-left: 3px;
+      vertical-align: -2px;
+      animation: blink 0.85s step-end infinite;
+    }
+    .tw-caret.done {
+      opacity: 0;
+      animation: none;
+    }
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+    #tour-bar {
+      margin-top: 10px;
+      height: 2.5px;
+      width: 100%;
+      background: rgba(255, 244, 228, 0.14);
+      border-radius: 3px;
+      overflow: hidden;
+      display: none;
+    }
+    #tour-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+    }
+
+    /* Dock Bawah: Mode Jalan Bebas */
+    #dock-free {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+    #dock-free.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Dock Bawah: Mode Fokus Foto + Pemutar Lagu */
+    #dock-focus {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translate(-50%, 22px);
+      z-index: 32;
+      width: min(740px, calc(100vw - 28px));
+      padding: 16px 20px;
+      border-radius: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #dock-focus.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
+    }
+
+    .song-list {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      gap: 8px;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .song-list::-webkit-scrollbar {
+      display: none;
+    }
+    .song-chip {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 7px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 244, 228, 0.05);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .song-chip:hover {
+      color: var(--text);
+      border-color: var(--border-hover);
+    }
+    .song-chip.active {
+      background: rgba(236, 212, 173, 0.2);
+      border-color: rgba(236, 212, 173, 0.55);
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .player-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 240px;
+    }
+    #track-cover {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: rgba(255, 244, 228, 0.08);
+      flex-shrink: 0;
+    }
+    .track-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .track-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #track-name {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #track-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Bar Equalizer Lembut */
+    .eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2.5px;
+      height: 13px;
+      flex-shrink: 0;
+    }
+    .eq span {
+      width: 2.5px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--accent);
+      transition: height 0.2s ease;
+    }
+    .eq.playing span:nth-child(1) { animation: eqBounce 0.75s ease-in-out infinite; }
+    .eq.playing span:nth-child(2) { animation: eqBounce 0.6s ease-in-out 0.15s infinite; }
+    .eq.playing span:nth-child(3) { animation: eqBounce 0.85s ease-in-out 0.3s infinite; }
+    @keyframes eqBounce {
+      0%, 100% { height: 4px; }
+      50% { height: 13px; }
+    }
+
+    .focus-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Laci Samping Daftar */
+    #drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      background: rgba(8, 7, 6, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      width: min(360px, 88vw);
+      padding: 26px 24px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #drawer.open {
+      transform: translateX(0);
+    }
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .drawer-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 30px;
+      font-weight: 500;
+    }
+    .drawer-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+    .drawer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 244, 228, 0.09);
+      background: rgba(255, 244, 228, 0.04);
+      color: var(--text);
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+      text-align: left;
+    }
+    .drawer-item:hover {
+      background: rgba(236, 212, 173, 0.14);
+      border-color: rgba(236, 212, 173, 0.35);
+    }
+    .drawer-item-name {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 22px;
+      font-weight: 600;
+    }
+    .drawer-item-role {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .drawer-footer {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .drawer-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .drawer-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Tooltip Hover & Toast Notifikasi */
+    #hover-tip {
+      position: fixed;
+      z-index: 28;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--text);
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(16px, -50%);
+      transition: opacity 0.16s ease;
+    }
+    #toast {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translate(-50%, -10px);
+      z-index: 40;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Pad Arah Lembut untuk HP (Pojok Kiri Bawah) */
+    #touch-pad {
+      position: fixed;
+      left: 18px;
+      bottom: 92px;
+      z-index: 24;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .pad-row {
+      display: flex;
+      gap: 6px;
+    }
+    .pad-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--glass);
+      color: var(--text);
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .pad-btn:active {
+      background: rgba(236, 212, 173, 0.25);
+    }
+
+    /* Lightbox Perbesar Foto */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(10, 9, 8, 0.94);
+      backdrop-filter: blur(14px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    #lightbox.open {
+      display: flex;
+    }
+    #lightbox img {
+      max-width: 92vw;
+      max-height: 82vh;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 24px 72px rgba(0, 0, 0, 0.72);
+    }
+    .lb-head {
+      position: absolute;
+      top: 20px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    @media (max-width: 640px) {
+      #hud-left { top: 14px; left: 14px; }
+      #hud-right { top: 14px; right: 14px; }
+      .brand-name { font-size: 26px; }
+      .area-pill { display: none; }
+      #typewriter-box { top: 68px; padding: 13px 16px; }
+      .tw-name { font-size: 23px; }
+      .tw-body { font-size: 13.5px; }
+      #dock-focus { bottom: 12px; padding: 12px 14px; }
+      .btn { padding: 10px 16px; min-height: 42px; font-size: 12.5px; }
+      .btn-icon { width: 42px; min-width: 42px; height: 42px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas-world"></canvas>
+  <div id="hover-tip" class="glass"></div>
+  <div id="toast" class="glass"></div>
+
+  <!-- Layar Pembuka -->
+  <div id="intro">
+    <h1 class="intro-title">Kenangan</h1>
+    <p class="intro-sub">Sebuah ruang kecil untuk menyimpan cerita kita.</p>
+    <button id="enter-btn" class="btn">Masuk</button>
+  </div>
+
+  <!-- HUD Atas Kiri -->
+  <header id="hud-left">
+    <div class="brand-name">Kenangan</div>
+    <div id="area-badge" class="area-pill glass">Galeri</div>
+  </header>
+
+  <!-- HUD Atas Kanan -->
+  <div id="hud-right">
+    <button id="drawer-open-btn" class="btn glass">Daftar</button>
+  </div>
+
+  <!-- Deskripsi Typewriter di Atas -->
+  <section id="typewriter-box" class="glass" title="Klik untuk selesaikan ketikan">
+    <div class="tw-header">
+      <span id="tw-name" class="tw-name">Restu</span>
+      <span id="tw-role" class="tw-role">&middot; Owner</span>
+    </div>
+    <p class="tw-body"><span id="tw-text"></span><span id="tw-caret" class="tw-caret"></span></p>
+    <div id="tour-bar"><div id="tour-bar-fill"></div></div>
+  </section>
+
+  <!-- Dock Bawah: Mode Jalan Bebas -->
+  <nav id="dock-free" class="glass">
+    <button id="free-prev" class="btn btn-icon" title="Foto sebelumnya">&#8249;</button>
+    <button id="tour-btn" class="btn">Tur Otomatis</button>
+    <button id="free-next" class="btn btn-icon" title="Foto berikutnya">&#8250;</button>
+  </nav>
+
+  <!-- Dock Bawah: Mode Fokus Foto + Pemutar Lagu -->
+  <section id="dock-focus" class="glass">
+    <div id="song-list" class="song-list"></div>
+    <div class="player-row">
+      <div class="player-left">
+        <button id="play-btn" class="btn btn-icon" title="Putar / Jeda">&#9654;</button>
+        <img id="track-cover" alt="" style="display: none;" />
+        <div class="track-meta">
+          <div class="track-title-row">
+            <span id="track-name">Memuat lagu...</span>
+            <div id="eq-bars" class="eq"><span></span><span></span><span></span></div>
+          </div>
+          <div id="track-sub">Menyiapkan audio...</div>
+        </div>
+        <button id="mute-btn" class="btn btn-icon" title="Bisukan / Nyalakan suara">&#128266;</button>
+      </div>
+      <div class="focus-controls">
+        <button id="focus-prev" class="btn btn-icon" title="Foto sebelumnya">&#8249;</button>
+        <button id="focus-next" class="btn btn-icon" title="Foto berikutnya">&#8250;</button>
+        <button id="lightbox-btn" class="btn">Perbesar</button>
+        <button id="exit-focus-btn" class="btn">Selesai</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Laci Samping Daftar -->
+  <div id="drawer-backdrop"></div>
+  <aside id="drawer">
+    <div class="drawer-head">
+      <h2 class="drawer-title">Daftar</h2>
+      <button id="drawer-close-btn" class="btn btn-icon" title="Tutup">&#10005;</button>
+    </div>
+    <div id="drawer-list" class="drawer-list"></div>
+    <div class="drawer-footer">
+      <a class="drawer-link" href="https://kevnaighost.github.io/kenangan/" target="_blank" rel="noopener noreferrer">
+        Kunjungi halaman utama &#8599;
+      </a>
+    </div>
+  </aside>
+
+  <!-- Pad Arah Perangkat Sentuh -->
+  <div id="touch-pad">
+    <button class="pad-btn" data-dir="up">&#9650;</button>
+    <div class="pad-row">
+      <button class="pad-btn" data-dir="left">&#9664;</button>
+      <button class="pad-btn" data-dir="down">&#9660;</button>
+      <button class="pad-btn" data-dir="right">&#9654;</button>
+    </div>
+  </div>
+
+  <!-- Lightbox Perbesar Foto -->
+  <div id="lightbox">
+    <div class="lb-head">
+      <span id="lb-title" style="font-family: 'Cormorant Garamond', serif; font-size: 26px; color: var(--accent);"></span>
+      <button id="lb-close" class="btn glass">Tutup</button>
+    </div>
+    <img id="lb-img" src="" alt="Foto Kenangan" />
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // =========================================================================
+    // 1. DATA 8 FOTO & PROFIL
+    // =========================================================================
+    const MEMORIES = [
+      {
+        id: 0,
+        name: 'Restu',
+        role: 'Owner',
+        photo: 'https://raw.githubusercontent.com/kevnaighost/kevnaighost.github.io/main/kenangan/foto/1-restu.jpg',
+        fallback: 'https://files.catbox.moe/sd5yp2.jpg',
+        activeUrl: null,
+        deskripsi: 'Yang diam diam menyimpan semua momen. Kalau sudah sayang, tidak setengah setengah.',
+        songs: ['M. - Anıl Emre Daldal'],
+        chords: [[146.83, 174.61, 220.00, 261.63], [116.54, 174.61, 220.00, 293.66]]
+      },
+      {
+        id: 1,
+        name: 'Nana',
+        role: 'Admin',
+        photo: 'https://raw.githubusercontent.com/kevnaighost/kevnaighost.github.io/main/kenangan/foto/2-nana.jpg',
+        fallback: '',
+        activeUrl: null,
+        deskripsi: 'Nana baik, imut, lucu, mungil, suka yang pink pink, cakep.',
+        songs: ['exile - Taylor Swift', 'Train Wreck - James Arthur', 'Cry - Cigarettes After Sex', 'Sweet Scar - Weird Genius'],
+        chords: [[174.61, 220.00, 261.63, 329.63], [164.81, 196.00, 246.94, 329.63]]
+      },
+      {
+        id: 2,
+        name: 'Fajar',
+        role: 'Admin',
+        photo: 'https://raw.githubusercontent.com/kevnaighost/kevnaighost.github.io/main/kenangan/foto/5-fajar.jpg',
+        fallback: '',
+        activeUrl: null,
+        deskripsi: 'Admin santai, selalu hadir dan bikin suasana makin cair.',
+        songs: ['Wonderwall - Oasis'],
+        chords: [[164.81, 196.00, 246.94, 329.63], [146.83, 185.00, 220.00, 293.66]]
+      },
+      {
+        id: 3,
+        name: 'Lily',
+        role: 'Admin',
+        photo: 'https://raw.githubusercontent.com/kevnaighost/kevnaighost.github.io/main/kenangan/foto/7-lily.jpg',
+        fallback: 'https://files.catbox.moe/mkocl0.jpg',
+        activeUrl: null,
+        deskripsi: 'Suka pink, coklat, angka 27, pemalu tapi kalau akrab asik, baik imut lucu menggemaskan, sayang kalian semua.',
+        songs: ['Rahasia Hati - Nidji', 'Sempurna - Andra and The BackBone', 'Bertaut - Nadin Amizah', 'The Cure - Olivia Rodrigo', 'That Should Be Me - Justin Bieber'],
+        chords: [[196.00, 246.94, 293.66, 369.99], [130.81, 164.81, 196.00, 246.94]]
+      },
+      {
+        id: 4,
+        name: 'Meilyn',
+        role: 'Admin',
+        photo: 'https://raw.githubusercontent.com/kevnaighost/kevnaighost.github.io/main/kenangan/foto/8-meilyn.jpg',
+        fallback: '',
+        activeUrl: null,
+        deskripsi: 'Suka makan dan menulis puisi, senang bertemu kalian walaupun baru masuk belum satu minggu, semoga berteman selalu.',
+        songs: ['About You - The 1975', 'Locked Out of Heaven - Bruno Mars', 'Watch - Billie Eilish', 'What If I Call - Alex Crichton'],
+        chords: [[130.81, 164.81, 196.00, 293.66], [174.61, 220.00, 261.63, 329.63]]
+      },
+      {
+        id: 5,
+        name: 'Lita',
+        role: 'Member',
+        photo: 'https://raw.githubusercontent.com/kevnaighost/kevnaighost.github.io/main/kenangan/foto/3-lita.jpg',
+        fallback: 'https://files.catbox.moe/k0bynl.jpg',
+        activeUrl: null,
+        deskripsi: 'Extrovert tapi kadang introvert, suka jajan, suka dengarin lagu, paling terutama suka duit.',
+        songs: ['Great Expectation (Live) - Sienna Spiro'],
+        chords: [[220.00, 277.18, 329.63, 415.30], [146.83, 185.00, 220.00, 277.18]]
+      },
+      {
+        id: 6,
+        name: 'Bilaa',
+        role: 'Member',
+        photo: 'https://raw.githubusercontent.com/kevnaighost/kevnaighost.github.io/main/kenangan/foto/4-bilaa.jpg',
+        fallback: '',
+        activeUrl: null,
+        deskripsi: 'Ceria.',
+        songs: ['Some - BOL4'],
+        chords: [[261.63, 329.63, 392.00, 493.88], [293.66, 349.23, 440.00, 523.25]]
+      },
+      {
+        id: 7,
+        name: 'Sasa',
+        role: 'Member',
+        photo: 'https://raw.githubusercontent.com/kevnaighost/kevnaighost.github.io/main/kenangan/foto/6-sasa.jpg',
+        fallback: 'https://files.catbox.moe/au0zvi.jpg',
+        activeUrl: null,
+        deskripsi: 'Berawal dari layar yang mempertemukan, lalu menjadi cerita indah yang sulit dilupakan.',
+        songs: ['Jatuh Suka - Tulus', 'Dunia yang Nanti - Raim Laode'],
+        chords: [[174.61, 220.00, 261.63, 329.63], [146.83, 174.61, 220.00, 261.63]]
+      }
+    ];
+
+    // =========================================================================
+    // 2. AUDIO & PEMUTAR LAGU FAVORIT (ITUNES PREVIEW + FALLBACK WEB AUDIO)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.audio = new Audio();
+        this.audio.crossOrigin = 'anonymous';
+        this.audio.volume = 0.75;
+        this.isMuted = false;
+        this.cache = new Map();
+        this.token = 0;
+
+        this.ctx = null;
+        this.master = null;
+        this.synthTimer = null;
+        this.usingFallback = false;
+        this.fallbackPlaying = false;
+        this.activeMember = null;
+        this.step = 0;
+
+        this.audio.addEventListener('ended', () => {
+          this.audio.currentTime = 0;
+          this.audio.play().catch(() => {});
+        });
+        this.audio.addEventListener('play', () => this.syncUI());
+        this.audio.addEventListener('pause', () => this.syncUI());
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            this.ctx = new AC();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = this.isMuted ? 0 : 0.45;
+            this.master.connect(this.ctx.destination);
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      isPlaying() {
+        return this.usingFallback ? this.fallbackPlaying : !this.audio.paused;
+      }
+
+      playChime() {
+        this.unlock();
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.09);
+          g.gain.setValueAtTime(0.0001, now + idx * 0.09);
+          g.gain.linearRampToValueAtTime(0.06, now + idx * 0.09 + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 1.6);
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 1.7);
+        });
+      }
+
+      async playSong(member, songLabel) {
+        this.unlock();
+        this.stop();
+        this.activeMember = member;
+        const reqId = ++this.token;
+
+        const nameEl = document.getElementById('track-name');
+        const subEl = document.getElementById('track-sub');
+        const coverEl = document.getElementById('track-cover');
+
+        nameEl.textContent = songLabel;
+        subEl.textContent = 'Mencari pratinjau lagu...';
+        coverEl.style.display = 'none';
+
+        let track = this.cache.get(songLabel);
+        if (track === undefined) {
+          try {
+            const url = `https://itunes.apple.com/search?term=${encodeURIComponent(songLabel)}&media=music&entity=song&limit=3`;
+            const res = await fetch(url);
+            const data = await res.json();
+            const found = (data.results || []).find((r) => r.previewUrl);
+            track = found ? { previewUrl: found.previewUrl, art: found.artworkUrl100 || '' } : null;
+          } catch {
+            track = null;
+          }
+          this.cache.set(songLabel, track);
+        }
+
+        if (reqId !== this.token) return;
+
+        if (track && track.previewUrl) {
+          this.usingFallback = false;
+          if (track.art) {
+            coverEl.src = track.art;
+            coverEl.style.display = 'block';
+          }
+          this.audio.src = track.previewUrl;
+          this.audio.muted = this.isMuted;
+          try {
+            await this.audio.play();
+            subEl.textContent = 'Sedang diputar';
+          } catch {
+            subEl.textContent = 'Tekan tombol putar untuk mendengarkan';
+          }
+          this.syncUI();
+        } else {
+          this.usingFallback = true;
+          subEl.textContent = `Alunan hangat · ${member.name}`;
+          this.startFallback(member);
+          this.syncUI();
+        }
+      }
+
+      startFallback(member) {
+        if (!this.ctx) return;
+        this.stopFallback();
+        this.fallbackPlaying = true;
+        this.step = 0;
+
+        const trigger = () => {
+          if (!this.fallbackPlaying || !this.ctx) return;
+          const chord = member.chords[this.step % member.chords.length];
+          const now = this.ctx.currentTime;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(920, now);
+          filter.connect(this.master);
+
+          chord.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.045, now + 0.5 + i * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+            osc.connect(g);
+            g.connect(filter);
+            osc.start(now + i * 0.06);
+            osc.stop(now + 3.8);
+          });
+          this.step++;
+        };
+        trigger();
+        this.synthTimer = setInterval(trigger, 3300);
+      }
+
+      stopFallback() {
+        this.fallbackPlaying = false;
+        if (this.synthTimer) {
+          clearInterval(this.synthTimer);
+          this.synthTimer = null;
+        }
+      }
+
+      stop() {
+        this.audio.pause();
+        this.stopFallback();
+        this.syncUI();
+      }
+
+      togglePlay() {
+        if (this.usingFallback) {
+          if (this.fallbackPlaying) {
+            this.stopFallback();
+            document.getElementById('track-sub').textContent = 'Dijeda';
+          } else if (this.activeMember) {
+            this.startFallback(this.activeMember);
+            document.getElementById('track-sub').textContent = `Alunan hangat · ${this.activeMember.name}`;
+          }
+          this.syncUI();
+          return;
+        }
+        if (this.audio.paused) {
+          this.audio.play().catch(() => {});
+          document.getElementById('track-sub').textContent = 'Sedang diputar';
+        } else {
+          this.audio.pause();
+          document.getElementById('track-sub').textContent = 'Dijeda';
+        }
+      }
+
+      toggleMute() {
+        this.isMuted = !this.isMuted;
+        this.audio.muted = this.isMuted;
+        if (this.master && this.ctx) {
+          this.master.gain.setTargetAtTime(this.isMuted ? 0 : 0.45, this.ctx.currentTime, 0.05);
+        }
+        document.getElementById('mute-btn').innerHTML = this.isMuted ? '&#128263;' : '&#128266;';
+      }
+
+      syncUI() {
+        const playing = this.isPlaying();
+        document.getElementById('play-btn').innerHTML = playing ? '&#10074;&#10074;' : '&#9654;';
+        document.getElementById('eq-bars').classList.toggle('playing', playing);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // 3. TEKSTUR PROSEDURAL BERKUALITAS TINGGI
+    // =========================================================================
+    function createWarmPlasterTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#3a3530';
+      ctx.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < 10000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const v = 50 + Math.floor(Math.random() * 24);
+        ctx.fillStyle = `rgba(${v + 4}, ${v}, ${v - 4}, ${Math.random() * 0.16})`;
+        ctx.fillRect(x, y, 2.5, 2.5);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 2);
+      return tex;
+    }
+
+    function createOakParquetTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 1024;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#4e3b2b';
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      const rows = 12;
+      const h = 1024 / rows;
+      for (let i = 0; i < rows; i++) {
+        const y = i * h;
+        const shift = (i % 2) * 240;
+        for (let seg = -1; seg < 4; seg++) {
+          const x = seg * 380 + shift;
+          const tone = Math.floor((Math.random() - 0.5) * 18);
+          ctx.fillStyle = `rgb(${84 + tone}, ${62 + Math.floor(tone * 0.8)}, ${44 + Math.floor(tone * 0.6)})`;
+          ctx.fillRect(x + 2, y + 2, 376, h - 4);
+
+          for (let g = 0; g < 22; g++) {
+            ctx.strokeStyle = `rgba(38, 24, 14, ${Math.random() * 0.22})`;
+            ctx.beginPath();
+            const gy = y + 4 + Math.random() * (h - 8);
+            ctx.moveTo(x + 2, gy);
+            ctx.lineTo(x + 378, gy + (Math.random() - 0.5) * 3);
+            ctx.stroke();
+          }
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 6);
+      return tex;
+    }
+
+    function createPlaqueTexture(mem) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#241e18';
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = '#caa770';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(5, 5, 502, 118);
+
+      const num = String(mem.id + 1).padStart(2, '0');
+      ctx.fillStyle = '#f6ebd8';
+      ctx.font = '600 40px "Cormorant Garamond", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${num}  ·  ${mem.name}`, 256, 48);
+
+      ctx.fillStyle = '#d4b483';
+      ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(mem.role.toUpperCase(), 256, 92);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createWallSignTexture(text, subText) {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 1024, 256);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f6ebd8';
+      ctx.font = '500 76px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText(text, 512, 108);
+
+      if (subText) {
+        ctx.fillStyle = 'rgba(236, 212, 173, 0.82)';
+        ctx.font = '400 26px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(subText, 512, 182);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createPlaceholderTexture(mem) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 640;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#2d2620';
+      ctx.fillRect(0, 0, 512, 640);
+      ctx.fillStyle = '#ecd4ad';
+      ctx.font = '500 120px "Cormorant Garamond", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(mem.name.charAt(0), 256, 290);
+      ctx.font = '400 28px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(mem.name, 256, 395);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 4. INISIALISASI SCENE, RENDERER & PENCAHAYAAN HANGAT TERANG
+    // =========================================================================
+    const canvas = document.getElementById('canvas-world');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.42;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x131826);
+    scene.fog = new THREE.FogExp2(0x161c2c, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.rotation.order = 'YXZ'; // Anti-mirror & anti-gimbal lock
+    camera.position.set(0, 1.72, 10.6);
+
+    // Pencahayaan Berlapis: Terang, Hangat, Estetik
+    const hemiLight = new THREE.HemisphereLight(0xb8c9e8, 0x6e5842, 0.95);
+    scene.add(hemiLight);
+
+    const ambientLight = new THREE.AmbientLight(0xfff3e2, 0.55);
+    scene.add(ambientLight);
+
+    // =========================================================================
+    // 5. ARSITEKTUR GALERI (LEBAR 12M, TINGGI 5.4M, Z: +13 KE -15)
+    // =========================================================================
+    const GAL_W = 12;
+    const GAL_H = 5.4;
+    const GAL_Z_START = 13;
+    const GAL_Z_END = -15;
+    const GAL_LEN = GAL_Z_START - GAL_Z_END; // 28m
+    const GAL_Z_MID = (GAL_Z_START + GAL_Z_END) / 2; // -1
+
+    const plasterMat = new THREE.MeshStandardMaterial({
+      map: createWarmPlasterTexture(),
+      roughness: 0.88,
+      metalness: 0.03
+    });
+    const wainscotMat = new THREE.MeshStandardMaterial({
+      color: 0x3b2d21,
+      roughness: 0.62,
+      metalness: 0.06
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd9b87c,
+      roughness: 0.28,
+      metalness: 0.78
+    });
+    const oakMat = new THREE.MeshStandardMaterial({
+      color: 0x6a4e37,
+      roughness: 0.48,
+      metalness: 0.05
+    });
+
+    // Lantai Kayu Parket Galeri
+    const galleryFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(GAL_W, GAL_LEN),
+      new THREE.MeshStandardMaterial({
+        map: createOakParquetTexture(),
+        roughness: 0.34,
+        metalness: 0.06
+      })
+    );
+    galleryFloor.rotation.x = -Math.PI / 2;
+    galleryFloor.position.set(0, 0, GAL_Z_MID);
+    galleryFloor.receiveShadow = true;
+    scene.add(galleryFloor);
+
+    // Helper Dinding + Wainscoting
+    function addWallWithWainscot(w, h, x, y, z, ry) {
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z);
+      grp.rotation.y = ry;
+
+      const main = new THREE.Mesh(new THREE.PlaneGeometry(w, h), plasterMat);
+      main.receiveShadow = true;
+      grp.add(main);
+
+      // Panel wainscoting bawah
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(w, 1.05, 0.06), wainscotMat);
+      panel.position.set(0, -h / 2 + 0.525, 0.03);
+      grp.add(panel);
+
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.09), brassMat);
+      rail.position.set(0, -h / 2 + 1.06, 0.04);
+      grp.add(rail);
+
+      // Lis plafon atas
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, 0.12), wainscotMat);
+      crown.position.set(0, h / 2 - 0.07, 0.05);
+      grp.add(crown);
+
+      scene.add(grp);
+    }
+
+    // Dinding Kiri, Kanan, Belakang
+    addWallWithWainscot(GAL_LEN, GAL_H, -GAL_W / 2, GAL_H / 2, GAL_Z_MID, Math.PI / 2);
+    addWallWithWainscot(GAL_LEN, GAL_H,  GAL_W / 2, GAL_H / 2, GAL_Z_MID, -Math.PI / 2);
+    addWallWithWainscot(GAL_W, GAL_H, 0, GAL_H / 2, GAL_Z_START, Math.PI);
+
+    // Dinding Ujung (z = -15) dengan GERBANG LENGKUNG TERBUKA (lebar 4.6m)
+    const sideWallW = (GAL_W - 4.6) / 2; // 3.7m
+    const endWallMat = plasterMat;
+    const leftEndWall = new THREE.Mesh(new THREE.BoxGeometry(sideWallW, GAL_H, 0.36), endWallMat);
+    leftEndWall.position.set(-GAL_W / 2 + sideWallW / 2, GAL_H / 2, GAL_Z_END);
+    scene.add(leftEndWall);
+
+    const rightEndWall = new THREE.Mesh(new THREE.BoxGeometry(sideWallW, GAL_H, 0.36), endWallMat);
+    rightEndWall.position.set(GAL_W / 2 - sideWallW / 2, GAL_H / 2, GAL_Z_END);
+    scene.add(rightEndWall);
+
+    const topArchWall = new THREE.Mesh(new THREE.BoxGeometry(4.6, GAL_H - 3.65, 0.36), endWallMat);
+    topArchWall.position.set(0, 3.65 + (GAL_H - 3.65) / 2, GAL_Z_END);
+    scene.add(topArchWall);
+
+    // Bingkai kayu & kuningan di gerbang terbuka
+    const archTrimL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.7, 0.44), wainscotMat);
+    archTrimL.position.set(-2.3, 1.85, GAL_Z_END);
+    const archTrimR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.7, 0.44), wainscotMat);
+    archTrimR.position.set(2.3, 1.85, GAL_Z_END);
+    const archTrimT = new THREE.Mesh(new THREE.BoxGeometry(4.78, 0.18, 0.44), wainscotMat);
+    archTrimT.position.set(0, 3.68, GAL_Z_END);
+    scene.add(archTrimL, archTrimR, archTrimT);
+
+    // Tulisan Arsitektural di Dinding Atas Gerbang: "RUANG BEBAS →" (Bukan tombol)
+    const signIn = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 1.05),
+      new THREE.MeshBasicMaterial({ map: createWallSignTexture('RUANG BEBAS  →', 'Jalan lurus ke taman malam'), transparent: true })
+    );
+    signIn.position.set(0, 4.52, GAL_Z_END + 0.2);
+    scene.add(signIn);
+
+    // Lampu sorot kecil menerangi tulisan RUANG BEBAS
+    const signLight = new THREE.PointLight(0xffe0b2, 2.2, 7, 1.5);
+    signLight.position.set(0, 4.5, GAL_Z_END + 1.4);
+    scene.add(signLight);
+
+    // Plafon + Cove Lighting Strip LED Hangat + Deretan PointLight Lorong
+    const ceiling = new THREE.Mesh(
+      new THREE.PlaneGeometry(GAL_W, GAL_LEN),
+      new THREE.MeshStandardMaterial({ color: 0x26221e, roughness: 0.9 })
+    );
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, GAL_H, GAL_Z_MID);
+    scene.add(ceiling);
+
+    const coveMat = new THREE.MeshBasicMaterial({ color: 0xffe4bd });
+    [-GAL_W / 2 + 0.18, GAL_W / 2 - 0.18].forEach((x) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, GAL_LEN - 0.6), coveMat);
+      strip.position.set(x, GAL_H - 0.08, GAL_Z_MID);
+      scene.add(strip);
+    });
+
+    // Deretan lampu plafon hangat sepanjang lorong agar seluruh galeri terang & nyaman
+    for (let z = 9; z >= -12; z -= 5.25) {
+      const pLight = new THREE.PointLight(0xffe5c2, 3.2, 16, 1.35);
+      pLight.position.set(0, GAL_H - 0.45, z);
+      scene.add(pLight);
+
+      const fixture = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 16), coveMat);
+      fixture.position.set(0, GAL_H - 0.04, z);
+      scene.add(fixture);
+    }
+
+    // =========================================================================
+    // 6. BUNGA & TANAMAN HIAS PROSEDURAL (DALAM GALERI)
+    // =========================================================================
+    function createFlowerVasePedestal(x, z) {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+
+      // Tumpuan batu travertine
+      const ped = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.92, 0.62),
+        new THREE.MeshStandardMaterial({ color: 0xcabaa5, roughness: 0.78 })
+      );
+      ped.position.y = 0.46;
+      grp.add(ped);
+
+      // Vas keramik terakota/krem
+      const vase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.18, 0.36, 18),
+        new THREE.MeshStandardMaterial({ color: 0xd9c2ab, roughness: 0.42 })
+      );
+      vase.position.y = 1.1;
+      grp.add(vase);
+
+      // Daun & batang hijau
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x456b48, roughness: 0.7 });
+      const flowerColors = [0xf7e6d4, 0xf2b5c4, 0xcab8e6, 0xfff8ee];
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
+        const rad = 0.05 + Math.random() * 0.18;
+        const h = 0.22 + Math.random() * 0.24;
+
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, h, 5), leafMat);
+        stem.position.set(Math.cos(ang) * rad * 0.5, 1.24 + h * 0.4, Math.sin(ang) * rad * 0.5);
+        stem.rotation.z = -Math.cos(ang) * 0.28;
+        stem.rotation.x = Math.sin(ang) * 0.28;
+        grp.add(stem);
+
+        const bloom = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.048 + Math.random() * 0.02, 0),
+          new THREE.MeshStandardMaterial({
+            color: flowerColors[i % flowerColors.length],
+            roughness: 0.6,
+            emissive: flowerColors[i % flowerColors.length],
+            emissiveIntensity: 0.12
+          })
+        );
+        bloom.position.set(Math.cos(ang) * rad, 1.28 + h * 0.85, Math.sin(ang) * rad);
+        grp.add(bloom);
+      }
+
+      // Daun rimbun di dasar rangkaian
+      for (let l = 0; l < 8; l++) {
+        const a = (l / 8) * Math.PI * 2;
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), leafMat);
+        leaf.scale.set(1.5, 0.35, 0.75);
+        leaf.position.set(Math.cos(a) * 0.16, 1.3, Math.sin(a) * 0.16);
+        leaf.rotation.y = -a;
+        grp.add(leaf);
+      }
+
+      scene.add(grp);
+    }
+
+    function createIndoorPlant(x, z) {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+
+      const pot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.22, 0.48, 18),
+        new THREE.MeshStandardMaterial({ color: 0xd8cec0, roughness: 0.55 })
+      );
+      pot.position.y = 0.24;
+      grp.add(pot);
+
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b6e44, roughness: 0.55 });
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 11) * Math.PI * 2;
+        const h = 0.65 + Math.random() * 0.75;
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, h, 6), leafMat);
+        stalk.position.set(Math.cos(a) * 0.1, 0.45 + h * 0.45, Math.sin(a) * 0.1);
+        stalk.rotation.z = -Math.cos(a) * 0.22;
+        stalk.rotation.x = Math.sin(a) * 0.22;
+        grp.add(stalk);
+
+        const blade = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), leafMat);
+        blade.scale.set(1.4, 0.16, 0.75);
+        blade.position.set(Math.cos(a) * (0.24 + Math.random() * 0.14), 0.45 + h * 0.9, Math.sin(a) * (0.24 + Math.random() * 0.14));
+        blade.rotation.y = -a;
+        blade.rotation.z = 0.35;
+        grp.add(blade);
+      }
+
+      // Uplight lembut menyorot tanaman
+      const up = new THREE.PointLight(0xffe2b8, 1.4, 4.5, 1.6);
+      up.position.set(0, 0.6, 0.35);
+      grp.add(up);
+
+      scene.add(grp);
+    }
+
+    // Tempatkan vas bunga & tanaman indoor di sudut galeri
+    createFlowerVasePedestal(-4.6, -12.6);
+    createFlowerVasePedestal(4.6, -12.6);
+    createIndoorPlant(4.6, 11.4);
+    createIndoorPlant(-4.8, 11.4);
+
+    // Bangku Galeri Tengah (Oak + Kuningan)
+    const bench = new THREE.Group();
+    const benchTop = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.1, 4.2), oakMat);
+    benchTop.position.y = 0.46;
+    bench.add(benchTop);
+    [-1.55, 1.55].forEach((zOff) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.42, 0.08), brassMat);
+      leg.position.set(0, 0.21, zOff);
+      bench.add(leg);
+    });
+    bench.position.set(0, 0, 0.5);
+    scene.add(bench);
+
+    // =========================================================================
+    // 7. POJOK MEJA KENANGAN (CONSOLE TABLE + LAMPU + VINYL PLAYER BERPUTAR)
+    // =========================================================================
+    const consoleGrp = new THREE.Group();
+    consoleGrp.position.set(-3.6, 0, 11.8);
+    scene.add(consoleGrp);
+
+    const tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.72), oakMat);
+    tableTop.position.y = 0.86;
+    consoleGrp.add(tableTop);
+    [[-1.0, -0.28], [1.0, -0.28], [-1.0, 0.28], [1.0, 0.28]].forEach(([lx, lz]) => {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.84, 8), brassMat);
+      l.position.set(lx, 0.42, lz);
+      consoleGrp.add(l);
+    });
+
+    // Lampu Meja Kuningan Menyala Hangat
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.34, 14), brassMat);
+    lampBase.position.set(-0.78, 1.07, 0);
+    const lampShade = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.24, 0.24, 16),
+      new THREE.MeshStandardMaterial({ color: 0xfff0d6, emissive: 0xffd59e, emissiveIntensity: 0.85, roughness: 0.6 })
+    );
+    lampShade.position.set(-0.78, 1.32, 0);
+    const tableLampLight = new THREE.PointLight(0xffdfb0, 2.8, 7, 1.5);
+    tableLampLight.position.set(-0.78, 1.42, 0.15);
+    consoleGrp.add(lampBase, lampShade, tableLampLight);
+
+    // Tumpukan Buku Seni
+    const bookColors = [0x6e473b, 0x3f4f44, 0x8f7a62];
+    bookColors.forEach((col, i) => {
+      const b = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38 - i * 0.03, 0.045, 0.28 - i * 0.02),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 })
+      );
+      b.position.set(0.74, 0.925 + i * 0.046, 0.04);
+      b.rotation.y = (i - 1) * 0.14;
+      consoleGrp.add(b);
+    });
+
+    // Pemutar Piringan Hitam (Vinyl Player)
+    const vinylBase = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.08, 0.44),
+      new THREE.MeshStandardMaterial({ color: 0x2a211a, roughness: 0.45 })
+    );
+    vinylBase.position.set(0.05, 0.94, 0);
+    consoleGrp.add(vinylBase);
+
+    const vinylDisc = new THREE.Group();
+    vinylDisc.position.set(0.02, 0.99, 0);
+    const record = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 0.012, 28),
+      new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.22, metalness: 0.35 })
+    );
+    const label = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, 0.015, 20),
+      new THREE.MeshStandardMaterial({ color: 0xd9a86c, roughness: 0.5 })
+    );
+    const dot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.015, 0.018, 0.06),
+      new THREE.MeshBasicMaterial({ color: 0xf7f1e6 })
+    );
+    dot.position.z = 0.03;
+    vinylDisc.add(record, label, dot);
+    consoleGrp.add(vinylDisc);
+
+    // =========================================================================
+    // 8. 8 BINGKAI FOTO (4 KIRI, 4 KANAN) + LAMPU BINGKAI KUNINGAN
+    // =========================================================================
+    const frameEntries = [];
+    const clickableObjects = [];
+
+    const frameLayout = [
+      { x: -5.92, y: 2.25, z:  7.8, ry:  Math.PI / 2 },
+      { x: -5.92, y: 2.25, z:  2.8, ry:  Math.PI / 2 },
+      { x: -5.92, y: 2.25, z: -2.2, ry:  Math.PI / 2 },
+      { x: -5.92, y: 2.25, z: -7.2, ry:  Math.PI / 2 },
+      { x:  5.92, y: 2.25, z:  7.8, ry: -Math.PI / 2 },
+      { x:  5.92, y: 2.25, z:  2.8, ry: -Math.PI / 2 },
+      { x:  5.92, y: 2.25, z: -2.2, ry: -Math.PI / 2 },
+      { x:  5.92, y: 2.25, z: -7.2, ry: -Math.PI / 2 }
+    ];
+
+    MEMORIES.forEach((mem, i) => {
+      const pos = frameLayout[i];
+      const grp = new THREE.Group();
+      grp.position.set(pos.x, pos.y, pos.z);
+      grp.rotation.y = pos.ry;
+
+      const art = new THREE.Group();
+      grp.add(art);
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x362418, roughness: 0.42, metalness: 0.08 });
+      const barT = 0.085, barD = 0.12;
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(1, barT, barD), woodMat);
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(1, barT, barD), woodMat);
+      const leftBar = new THREE.Mesh(new THREE.BoxGeometry(barT, 1, barD), woodMat);
+      const rightBar = new THREE.Mesh(new THREE.BoxGeometry(barT, 1, barD), woodMat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.03), woodMat);
+      back.position.z = -0.02;
+      art.add(topBar, botBar, leftBar, rightBar, back);
+
+      const matBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshStandardMaterial({ color: 0xf4ece0, roughness: 0.92 })
+      );
+      matBoard.position.z = 0.015;
+      art.add(matBoard);
+
+      const placeholderTex = createPlaceholderTexture(mem);
+      const photoMat = new THREE.MeshStandardMaterial({
+        map: placeholderTex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: placeholderTex,
+        emissiveIntensity: 0.22,
+        roughness: 0.45,
+        metalness: 0.02
+      });
+      const photoMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), photoMat);
+      photoMesh.position.z = 0.026;
+      photoMesh.userData = { type: 'photo', id: i };
+      art.add(photoMesh);
+      clickableObjects.push(photoMesh);
+
+      const glass = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.04, roughness: 0.08, clearcoat: 1 })
+      );
+      glass.position.z = 0.04;
+      art.add(glass);
+
+      // Lampu Bingkai Kuningan (Brass Picture Light) di atas bingkai
+      const lightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 8), brassMat);
+      lightArm.rotation.x = Math.PI / 2;
+      const lightBar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.72, 12), brassMat);
+      lightBar.rotation.z = Math.PI / 2;
+      const lightGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.64, 0.015, 0.02),
+        new THREE.MeshBasicMaterial({ color: 0xfff0d4 })
+      );
+      const picLightGrp = new THREE.Group();
+      lightArm.position.set(0, 0, 0.14);
+      lightBar.position.set(0, 0, 0.28);
+      lightGlow.position.set(0, -0.02, 0.28);
+      picLightGrp.add(lightArm, lightBar, lightGlow);
+      grp.add(picLightGrp);
+
+      // Lampu PointLight hangat menyinari foto & dinding
+      const picPoint = new THREE.PointLight(0xffe6c4, 2.6, 5.5, 1.4);
+      picPoint.position.set(0, 0.85, 0.85);
+      grp.add(picPoint);
+
+      // Papan Nama Kuningan di bawah bingkai
+      const plaque = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.05, 0.26),
+        new THREE.MeshStandardMaterial({ map: createPlaqueTexture(mem), roughness: 0.55, metalness: 0.2 })
+      );
+      grp.add(plaque);
+
+      const applyAspect = (aspect) => {
+        const a = Math.max(0.62, Math.min(1.5, aspect));
+        let w, h;
+        if (a >= 1) { w = 1.9; h = w / a; }
+        else { h = 2.02; w = h * a; }
+        const pad = 0.16;
+        const tw = w + pad * 2;
+        const th = h + pad * 2;
+
+        photoMesh.scale.set(w, h, 1);
+        matBoard.scale.set(tw, th, 1);
+        glass.scale.set(tw, th, 1);
+        back.scale.set(tw + barT * 2, th + barT * 2, 1);
+
+        topBar.scale.set(tw + barT * 2, 1, 1);
+        topBar.position.set(0, th / 2 + barT / 2, 0.02);
+        botBar.scale.set(tw + barT * 2, 1, 1);
+        botBar.position.set(0, -th / 2 - barT / 2, 0.02);
+        leftBar.scale.set(1, th, 1);
+        leftBar.position.set(-tw / 2 - barT / 2, 0, 0.02);
+        rightBar.scale.set(1, th, 1);
+        rightBar.position.set(tw / 2 + barT / 2, 0, 0.02);
+
+        picLightGrp.position.set(0, th / 2 + 0.22, 0);
+        picPoint.position.set(0, th / 2 + 0.1, 0.9);
+        plaque.position.set(0, -th / 2 - 0.34, 0.02);
+      };
+      applyAspect(0.8);
+
+      scene.add(grp);
+      frameEntries.push({ group: grp, photoMesh, photoMat, applyAspect });
+
+      // Muat Foto Asli + Fallback Catbox
+      const loadPhoto = (url, isFallback) => {
+        if (!url) return;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const tex = new THREE.Texture(img);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = 4;
+          tex.needsUpdate = true;
+          const asp = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0.8;
+          photoMat.map = tex;
+          photoMat.emissiveMap = tex;
+          photoMat.needsUpdate = true;
+          applyAspect(asp);
+          mem.activeUrl = url;
+        };
+        img.onerror = () => {
+          if (!isFallback && mem.fallback) loadPhoto(mem.fallback, true);
+        };
+        img.src = url;
+      };
+      loadPhoto(mem.photo, false);
+    });
+
+    // =========================================================================
+    // 9. RUANG BEBAS (TAMAN MALAM BERBINTANG, Z: -15 KE -44)
+    // =========================================================================
+    // Rumput malam lembut
+    const gardenGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(42, 34),
+      new THREE.MeshStandardMaterial({ color: 0x1c2820, roughness: 0.94 })
+    );
+    gardenGround.rotation.x = -Math.PI / 2;
+    gardenGround.position.set(0, -0.01, -32);
+    gardenGround.receiveShadow = true;
+    scene.add(gardenGround);
+
+    // Jalan setapak batu terang-hangat keluar dari gerbang
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0x73685c, roughness: 0.85 });
+    const mainWalkway = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.04, 15.5), pathMat);
+    mainWalkway.position.set(0, 0.01, -22.7);
+    scene.add(mainWalkway);
+
+    // Papan Batu/Lentera Penunjuk di luar gerbang: "← GALERI"
+    const backSignPost = new THREE.Group();
+    backSignPost.position.set(3.2, 0, -16.8);
+    backSignPost.rotation.y = -0.35;
+    const postPillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.14), oakMat);
+    postPillar.position.y = 0.75;
+    const postBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(1.65, 0.52, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x2b241d, roughness: 0.7 })
+    );
+    postBoard.position.y = 1.38;
+    const postText = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.55, 0.44),
+      new THREE.MeshBasicMaterial({ map: createWallSignTexture('← GALERI', ''), transparent: true })
+    );
+    postText.position.set(0, 1.38, 0.045);
+    const postTextBack = postText.clone();
+    postTextBack.rotation.y = Math.PI;
+    postTextBack.position.z = -0.045;
+    const postLight = new THREE.PointLight(0xffe0b2, 1.6, 5, 1.5);
+    postLight.position.set(0, 1.8, 0.3);
+    backSignPost.add(postPillar, postBoard, postText, postTextBack, postLight);
+    scene.add(backSignPost);
+
+    // Lampu Taman Pendek (Bollard Lights) di kiri-kanan jalan setapak
+    [-2.25, 2.25].forEach((bx) => {
+      for (let bz = -17.5; bz >= -28.5; bz -= 3.6) {
+        const bollard = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.07, 0.65, 10),
+          new THREE.MeshStandardMaterial({ color: 0x262422, roughness: 0.5 })
+        );
+        bollard.position.set(bx, 0.325, bz);
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.055, 0.055, 0.12, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffe4b8 })
+        );
+        cap.position.set(bx, 0.62, bz);
+        scene.add(bollard, cap);
+      }
+    });
+    const pathLight1 = new THREE.PointLight(0xffe0b2, 2.6, 14, 1.4);
+    pathLight1.position.set(0, 2.2, -21);
+    const pathLight2 = new THREE.PointLight(0xffe0b2, 2.6, 16, 1.4);
+    pathLight2.position.set(0, 2.6, -29);
+    scene.add(pathLight1, pathLight2);
+
+    // Hamparan Taman Bunga Bercahaya di kiri-kanan jalan setapak
+    const gardenFlowerColors = [0xf7b8c9, 0xfff0d8, 0xb8d4f7, 0xe2c4f5];
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x2a4a32, roughness: 0.85 });
+    for (let i = 0; i < 65; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const fx = side * (2.9 + Math.random() * 11.5);
+      const fz = -16.5 - Math.random() * 22;
+      if (Math.hypot(fx, fz + 34) < 5.2) continue; // hindari area kolam
+
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28 + Math.random() * 0.22, 0), bushMat);
+      bush.scale.y = 0.65;
+      bush.position.set(fx, 0.16, fz);
+      scene.add(bush);
+
+      const col = gardenFlowerColors[i % gardenFlowerColors.length];
+      const fMat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.5 });
+      for (let b = 0; b < 3; b++) {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), fMat);
+        fl.position.set(fx + (Math.random() - 0.5) * 0.35, 0.28 + Math.random() * 0.16, fz + (Math.random() - 0.5) * 0.35);
+        scene.add(fl);
+      }
+    }
+
+    // Pohon Sakura / Pohon Cahaya Besar di Taman
+    const sakura = new THREE.Group();
+    sakura.position.set(-7.5, 0, -26.5);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: 0.9 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 4.4, 12), trunkMat);
+    trunk.position.y = 2.2;
+    sakura.add(trunk);
+
+    const blossomMat = new THREE.MeshStandardMaterial({
+      color: 0xf6bfd0,
+      emissive: 0xd98fa6,
+      emissiveIntensity: 0.26,
+      roughness: 0.72
+    });
+    const canopyPositions = [
+      [0, 5.2, 0, 2.5], [-1.8, 4.5, 0.9, 1.9], [1.9, 4.6, -0.7, 2.0],
+      [0.6, 5.6, 1.4, 1.8], [-1.1, 5.4, -1.5, 1.9]
+    ];
+    canopyPositions.forEach(([cx, cy, cz, cr]) => {
+      const c = new THREE.Mesh(new THREE.DodecahedronGeometry(cr, 1), blossomMat);
+      c.scale.y = 0.72;
+      c.position.set(cx, cy, cz);
+      sakura.add(c);
+    });
+    const treeGlow = new THREE.PointLight(0xffd2de, 3.2, 16, 1.4);
+    treeGlow.position.set(0, 4.4, 0.5);
+    sakura.add(treeGlow);
+    scene.add(sakura);
+
+    // Kolam Refleksi (Reflecting Pool) + Teratai + Lentera Air
+    const poolGroup = new THREE.Group();
+    poolGroup.position.set(0, 0, -34.2);
+    const poolRim = new THREE.Mesh(
+      new THREE.RingGeometry(4.2, 4.65, 48),
+      new THREE.MeshStandardMaterial({ color: 0x8b8074, roughness: 0.8 })
+    );
+    poolRim.rotation.x = -Math.PI / 2;
+    poolRim.position.y = 0.06;
+    const poolWater = new THREE.Mesh(
+      new THREE.CircleGeometry(4.25, 48),
+      new THREE.MeshStandardMaterial({ color: 0x1a2b3d, roughness: 0.1, metalness: 0.45 })
+    );
+    poolWater.rotation.x = -Math.PI / 2;
+    poolWater.position.y = 0.04;
+    poolGroup.add(poolRim, poolWater);
+
+    const waterLanterns = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const r = 1.4 + (i % 2) * 1.5;
+      const wl = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 12), bushMat);
+      const glow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.18, 0.16),
+        new THREE.MeshBasicMaterial({ color: 0xffe0a8 })
+      );
+      glow.position.y = 0.1;
+      wl.add(pad, glow);
+      wl.position.set(Math.cos(a) * r, 0.06, Math.sin(a) * r);
+      wl.userData = { baseAngle: a, radius: r };
+      poolGroup.add(wl);
+      waterLanterns.push(wl);
+    }
+    const poolLight = new THREE.PointLight(0xffdfb0, 2.2, 12, 1.5);
+    poolLight.position.set(0, 1.2, 0);
+    poolGroup.add(poolLight);
+    scene.add(poolGroup);
+
+    // Pojok Api Unggun Kecil / Meja Lentera dengan Bangku Melingkar
+    const hearth = new THREE.Group();
+    hearth.position.set(8.2, 0, -27.5);
+    const firePit = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.65, 0.78, 0.34, 16),
+      new THREE.MeshStandardMaterial({ color: 0x5c534a, roughness: 0.85 })
+    );
+    firePit.position.y = 0.17;
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.24, 0.55, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffb35c })
+    );
+    flame.position.y = 0.52;
+    const fireLight = new THREE.PointLight(0xffaa52, 3.6, 12, 1.5);
+    fireLight.position.set(0, 0.9, 0);
+    hearth.add(firePit, flame, fireLight);
+
+    for (let b = 0; b < 3; b++) {
+      const a = (b / 3) * Math.PI * 2 + 0.4;
+      const sb = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.55), oakMat);
+      sb.position.set(Math.cos(a) * 2.1, 0.45, Math.sin(a) * 2.1);
+      sb.rotation.y = -a + Math.PI / 2;
+      hearth.add(sb);
+    }
+    scene.add(hearth);
+
+    // FITUR INTERAKTIF 1: Stand Pelepas Lentera Harapan di tepi kolam
+    const lanternStand = new THREE.Group();
+    lanternStand.position.set(3.5, 0, -30.2);
+    const standTable = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.7), oakMat);
+    standTable.position.y = 0.45;
+    const sampleLantern = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.14, 0.38, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffe4b8, emissive: 0xffbe6b, emissiveIntensity: 0.95 })
+    );
+    sampleLantern.position.set(0, 1.12, 0);
+    sampleLantern.userData = { type: 'lantern-stand' };
+    standTable.userData = { type: 'lantern-stand' };
+    lanternStand.add(standTable, sampleLantern);
+    scene.add(lanternStand);
+    clickableObjects.push(sampleLantern, standTable);
+
+    const flyingLanterns = [];
+    function launchWishLantern() {
+      sound.playChime();
+      const l = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.17, 0.13, 0.36, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffdf9e })
+      );
+      const glow = new THREE.PointLight(0xffc978, 1.8, 7, 1.5);
+      l.add(body, glow);
+      l.position.set(3.5 + (Math.random() - 0.5) * 0.4, 1.35, -30.2 + (Math.random() - 0.5) * 0.4);
+      l.userData = {
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: 0.75 + Math.random() * 0.35,
+        vz: (Math.random() - 0.5) * 0.25,
+        life: 0
+      };
+      scene.add(l);
+      flyingLanterns.push(l);
+      showToast('Lentera harapan dilepaskan ke langit malam');
+    }
+
+    // FITUR INTERAKTIF 2: Pagar Lampu Kenangan (String Lights + Kartu Melambai)
+    const stringCards = [];
+    const postA = new THREE.Vector3(-5.2, 0, -19.5);
+    const postB = new THREE.Vector3(-5.2, 0, -25.5);
+    [postA, postB].forEach((p) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.8, 8), oakMat);
+      pole.position.set(p.x, 1.4, p.z);
+      scene.add(pole);
+    });
+    for (let i = 0; i <= 7; i++) {
+      const frac = i / 7;
+      const z = postA.z + (postB.z - postA.z) * frac;
+      const sag = Math.sin(frac * Math.PI) * 0.42;
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffe6b8 })
+      );
+      bulb.position.set(postA.x, 2.68 - sag, z);
+      scene.add(bulb);
+
+      if (i > 0 && i < 7) {
+        const card = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.28, 0.36),
+          new THREE.MeshStandardMaterial({ color: 0xf4eadc, side: THREE.DoubleSide, roughness: 0.8 })
+        );
+        card.position.set(postA.x, 2.38 - sag, z);
+        card.rotation.y = Math.PI / 2;
+        card.userData = { phase: i * 0.9 };
+        scene.add(card);
+        stringCards.push(card);
+      }
+    }
+
+    // Langit Malam Berbintang + Bulan Sabit Bercahaya
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(900 * 3);
+    for (let i = 0; i < 900; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.44;
+      const rad = 75 + Math.random() * 25;
+      starPos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = rad * Math.cos(phi) + 4;
+      starPos[i * 3 + 2] = -25 + rad * Math.sin(phi) * Math.sin(theta);
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf7efe2, size: 0.22, transparent: true, opacity: 0.85 })));
+
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff2d6 })
+    );
+    moon.position.set(18, 28, -72);
+    scene.add(moon);
+
+    // Kelopak Bunga Sakura Jatuh & Kunang-kunang + Debu Cahaya Galeri
+    const petalGeo = new THREE.BufferGeometry();
+    const petalCount = 140;
+    const petalArr = new Float32Array(petalCount * 3);
+    for (let i = 0; i < petalCount; i++) {
+      petalArr[i * 3] = (Math.random() - 0.5) * 24;
+      petalArr[i * 3 + 1] = 0.5 + Math.random() * 7;
+      petalArr[i * 3 + 2] = -16 - Math.random() * 24;
+    }
+    petalGeo.setAttribute('position', new THREE.BufferAttribute(petalArr, 3));
+    const petals = new THREE.Points(
+      petalGeo,
+      new THREE.PointsMaterial({ color: 0xffc8d8, size: 0.11, transparent: true, opacity: 0.78 })
+    );
+    scene.add(petals);
+
+    const dustGeo = new THREE.BufferGeometry();
+    const dustArr = new Float32Array(160 * 3);
+    for (let i = 0; i < 160; i++) {
+      dustArr[i * 3] = (Math.random() - 0.5) * 10;
+      dustArr[i * 3 + 1] = 0.5 + Math.random() * 4.4;
+      dustArr[i * 3 + 2] = -14 + Math.random() * 26;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustArr, 3));
+    const galleryDust = new THREE.Points(
+      dustGeo,
+      new THREE.PointsMaterial({ color: 0xffe8c4, size: 0.032, transparent: true, opacity: 0.45 })
+    );
+    scene.add(galleryDust);
+
+    // Indikator Click-to-Walk
+    const walkRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.25, 32),
+      new THREE.MeshBasicMaterial({ color: 0xecd4ad, transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+    walkRing.rotation.x = -Math.PI / 2;
+    walkRing.position.y = 0.05;
+    scene.add(walkRing);
+
+    // =========================================================================
+    // 10. KONTROL KAMERA, COLLISION, TYPEWRITER, TUR OTOMATIS & UI
+    // =========================================================================
+    let isFocused = false;
+    let focusedId = 0;
+    let targetYaw = 0, targetPitch = 0;
+    let currentYaw = 0, currentPitch = 0;
+    let walkTarget = null;
+    let walkRingAlpha = 0;
+
+    const focusCamPos = new THREE.Vector3();
+    const focusLookAt = new THREE.Vector3();
+    const tempLook = new THREE.Vector3(0, 1.72, 0);
+
+    let isDragging = false, lastX = 0, lastY = 0, dragDist = 0;
+    const keys = {};
+    const padState = { up: false, down: false, left: false, right: false };
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    // Typewriter Deskripsi di Atas
+    let twTimer = null, twFull = '', twIdx = 0, twDoneCb = null;
+    function startTypewriter(mem, onDone) {
+      clearTimeout(twTimer);
+      twFull = mem.deskripsi;
+      twIdx = 0;
+      twDoneCb = onDone || null;
+
+      document.getElementById('tw-name').textContent = mem.name;
+      document.getElementById('tw-role').textContent = `· ${mem.role}`;
+      document.getElementById('tw-text').textContent = '';
+      document.getElementById('tw-caret').classList.remove('done');
+      document.getElementById('typewriter-box').classList.add('visible');
+
+      const tick = () => {
+        if (twIdx < twFull.length) {
+          twIdx++;
+          document.getElementById('tw-text').textContent = twFull.slice(0, twIdx);
+          const ch = twFull[twIdx - 1];
+          twTimer = setTimeout(tick, ch === '.' || ch === ',' ? 95 : 28);
+        } else {
+          document.getElementById('tw-caret').classList.add('done');
+          if (twDoneCb) { const cb = twDoneCb; twDoneCb = null; cb(); }
+        }
+      };
+      twTimer = setTimeout(tick, 180);
+    }
+
+    document.getElementById('typewriter-box').addEventListener('click', () => {
+      if (twIdx < twFull.length) {
+        clearTimeout(twTimer);
+        twIdx = twFull.length;
+        document.getElementById('tw-text').textContent = twFull;
+        document.getElementById('tw-caret').classList.add('done');
+        if (twDoneCb) { const cb = twDoneCb; twDoneCb = null; cb(); }
+      }
+    });
+
+    function buildSongChips(mem) {
+      const wrap = document.getElementById('song-list');
+      wrap.innerHTML = '';
+      mem.songs.forEach((songLabel, idx) => {
+        const chip = document.createElement('button');
+        chip.className = 'song-chip' + (idx === 0 ? ' active' : '');
+        chip.innerHTML = `<span>&#9835;</span><span>${songLabel}</span>`;
+        chip.addEventListener('click', () => {
+          wrap.querySelectorAll('.song-chip').forEach((c) => c.classList.remove('active'));
+          chip.classList.add('active');
+          sound.playSong(mem, songLabel);
+        });
+        wrap.appendChild(chip);
+      });
+      if (mem.songs.length > 0) sound.playSong(mem, mem.songs[0]);
+    }
+
+    function computeFocusView(id) {
+      const entry = frameEntries[id];
+      const wp = new THREE.Vector3();
+      const wq = new THREE.Quaternion();
+      entry.group.getWorldPosition(wp);
+      entry.group.getWorldQuaternion(wq);
+      const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(wq).normalize();
+      const dist = window.innerWidth < 640 ? 3.85 : 3.25;
+      focusCamPos.copy(wp).addScaledVector(normal, dist);
+      focusCamPos.y = wp.y - 0.08;
+      focusLookAt.copy(wp);
+      focusLookAt.y = wp.y - 0.08;
+    }
+
+    function focusPhoto(id, fromTour = false) {
+      if (!fromTour) stopAutoTour();
+      closeDrawer();
+      isFocused = true;
+      focusedId = id;
+      walkTarget = null;
+      computeFocusView(id);
+
+      const mem = MEMORIES[id];
+      document.getElementById('dock-free').classList.remove('visible');
+      document.getElementById('dock-focus').classList.add('visible');
+
+      buildSongChips(mem);
+      startTypewriter(mem, () => {
+        if (tourActive) scheduleTourNext();
+      });
+    }
+
+    function exitFocus() {
+      if (!isFocused) return;
+      stopAutoTour();
+      isFocused = false;
+      clearTimeout(twTimer);
+
+      const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+      targetYaw = currentYaw = euler.y;
+      targetPitch = currentPitch = Math.max(-1.0, Math.min(1.0, euler.x));
+
+      document.getElementById('typewriter-box').classList.remove('visible');
+      document.getElementById('dock-focus').classList.remove('visible');
+      document.getElementById('dock-free').classList.add('visible');
+      sound.stop();
+    }
+
+    // Tur Otomatis
+    let tourActive = false, tourTimeout = null, tourStart = 0;
+    const TOUR_DURATION = 8200;
+
+    function toggleAutoTour() {
+      if (tourActive) { stopAutoTour(); return; }
+      tourActive = true;
+      document.getElementById('tour-btn').classList.add('active');
+      document.getElementById('tour-btn').textContent = 'Hentikan Tur';
+      document.getElementById('tour-bar').style.display = 'block';
+      focusPhoto(isFocused ? focusedId : 0, true);
+    }
+
+    function scheduleTourNext() {
+      if (!tourActive) return;
+      clearTimeout(tourTimeout);
+      tourStart = performance.now();
+      tourTimeout = setTimeout(() => {
+        if (!tourActive) return;
+        if (focusedId < MEMORIES.length - 1) {
+          focusPhoto(focusedId + 1, true);
+        } else {
+          // Akhir tur -> berjalan santai menuju gerbang ke Ruang Bebas
+          stopAutoTour();
+          exitFocus();
+          walkTarget = new THREE.Vector3(0, 1.72, -19.5);
+          targetYaw = 0;
+          targetPitch = 0.04;
+          showToast('Menuju Ruang Bebas...');
+        }
+      }, TOUR_DURATION);
+    }
+
+    function stopAutoTour() {
+      if (!tourActive) return;
+      tourActive = false;
+      clearTimeout(tourTimeout);
+      document.getElementById('tour-btn').classList.remove('active');
+      document.getElementById('tour-btn').textContent = 'Tur Otomatis';
+      document.getElementById('tour-bar').style.display = 'none';
+      document.getElementById('tour-bar-fill').style.width = '0%';
+    }
+
+    // Laci Samping Daftar
+    const drawerListEl = document.getElementById('drawer-list');
+    MEMORIES.forEach((m) => {
+      const btn = document.createElement('button');
+      btn.className = 'drawer-item';
+      btn.innerHTML = `<span class="drawer-item-name">${String(m.id + 1).padStart(2, '0')} · ${m.name}</span><span class="drawer-item-role">${m.role}</span>`;
+      btn.addEventListener('click', () => focusPhoto(m.id));
+      drawerListEl.appendChild(btn);
+    });
+
+    function openDrawer() {
+      document.getElementById('drawer').classList.add('open');
+      document.getElementById('drawer-backdrop').classList.add('open');
+    }
+    function closeDrawer() {
+      document.getElementById('drawer').classList.remove('open');
+      document.getElementById('drawer-backdrop').classList.remove('open');
+    }
+
+    // Collision Rapi (Gerbang z = -15 terbuka di x: -2.05 .. +2.05)
+    function applyCollision(pos) {
+      pos.y = 1.72;
+
+      if (pos.z > -15.2) {
+        // Di dalam Galeri
+        pos.x = Math.max(-5.1, Math.min(5.1, pos.x));
+        pos.z = Math.min(12.1, pos.z);
+
+        // Dinding ujung kiri & kanan gerbang
+        if (pos.z < -14.3 && Math.abs(pos.x) > 2.0) {
+          pos.z = -14.3;
+        }
+        // Bangku tengah (x: -0.9..0.9, z: -2.0..3.0)
+        if (pos.x > -0.95 && pos.x < 0.95 && pos.z > -2.0 && pos.z < 3.0) {
+          const dL = Math.abs(pos.x + 0.95), dR = Math.abs(0.95 - pos.x);
+          const dT = Math.abs(pos.z + 2.0), dB = Math.abs(3.0 - pos.z);
+          const m = Math.min(dL, dR, dT, dB);
+          if (m === dL) pos.x = -0.95;
+          else if (m === dR) pos.x = 0.95;
+          else if (m === dT) pos.z = -2.0;
+          else pos.z = 3.0;
+        }
+      } else {
+        // Di Ruang Bebas (Taman Malam)
+        pos.x = Math.max(-15.5, Math.min(15.5, pos.x));
+        pos.z = Math.max(-42.5, pos.z);
+
+        // Cegah tembus dinding luar galeri di luar area gerbang
+        if (pos.z > -15.8 && Math.abs(pos.x) > 2.0) {
+          pos.z = -15.8;
+        }
+        // Kolam refleksi di (0, -34.2) radius 4.7
+        const dx = pos.x, dz = pos.z + 34.2;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 4.85 && dist > 0.01) {
+          pos.x = (dx / dist) * 4.85;
+          pos.z = -34.2 + (dz / dist) * 4.85;
+        }
+      }
+    }
+
+    // Event Pointer (Geser kanan -> toleh kanan, bebas mirror)
+    canvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      dragDist = 0;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      const tip = document.getElementById('hover-tip');
+
+      if (!isDragging && !isFocused && e.target === canvas) {
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableObjects, false);
+        if (hits.length > 0) {
+          canvas.style.cursor = 'pointer';
+          const ud = hits[0].object.userData;
+          tip.textContent = ud.type === 'photo'
+            ? `${MEMORIES[ud.id].name} · ${MEMORIES[ud.id].role}`
+            : 'Klik untuk melepaskan lentera harapan';
+          tip.style.left = `${e.clientX}px`;
+          tip.style.top = `${e.clientY}px`;
+          tip.style.opacity = '1';
+        } else {
+          canvas.style.cursor = 'grab';
+          tip.style.opacity = '0';
+        }
+      }
+
+      if (!isDragging || isFocused) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      dragDist += Math.hypot(dx, dy);
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      const sens = 0.0038;
+      targetYaw -= dx * sens;
+      targetPitch = Math.max(-1.05, Math.min(1.05, targetPitch - dy * sens));
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      if (dragDist >= 8 || e.target !== canvas) return;
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(clickableObjects, false);
+      if (hits.length > 0) {
+        const ud = hits[0].object.userData;
+        if (ud.type === 'photo') focusPhoto(ud.id);
+        else if (ud.type === 'lantern-stand') launchWishLantern();
+        return;
+      }
+
+      // Click-to-Walk pada lantai galeri maupun taman
+      if (!isFocused) {
+        const floors = raycaster.intersectObjects([galleryFloor, gardenGround, mainWalkway], false);
+        if (floors.length > 0) {
+          const pt = floors[0].point.clone();
+          applyCollision(pt);
+          walkTarget = pt;
+          walkRing.position.set(pt.x, 0.05, pt.z);
+          walkRingAlpha = 0.9;
+        }
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+        stopAutoTour();
+        if (isFocused) exitFocus();
+      }
+      if (e.code === 'Escape') {
+        if (document.getElementById('lightbox').classList.contains('open')) {
+          document.getElementById('lightbox').classList.remove('open');
+        } else if (document.getElementById('drawer').classList.contains('open')) {
+          closeDrawer();
+        } else if (isFocused) {
+          exitFocus();
+        }
+      } else if (e.code === 'ArrowRight' && isFocused) {
+        focusPhoto((focusedId + 1) % MEMORIES.length);
+      } else if (e.code === 'ArrowLeft' && isFocused) {
+        focusPhoto((focusedId - 1 + MEMORIES.length) % MEMORIES.length);
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    // Pad sentuh untuk HP
+    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+      document.getElementById('touch-pad').style.display = 'flex';
+    }
+    document.querySelectorAll('.pad-btn').forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const set = (v) => (e) => {
+        e.preventDefault();
+        padState[dir] = v;
+        if (v) { stopAutoTour(); walkTarget = null; if (isFocused) exitFocus(); }
+      };
+      btn.addEventListener('pointerdown', set(true));
+      btn.addEventListener('pointerup', set(false));
+      btn.addEventListener('pointerleave', set(false));
+      btn.addEventListener('pointercancel', set(false));
+    });
+
+    // Event Tombol UI
+    document.getElementById('enter-btn').addEventListener('click', () => {
+      sound.unlock();
+      document.getElementById('intro').classList.add('hidden');
+      document.getElementById('hud-left').classList.add('visible');
+      document.getElementById('hud-right').classList.add('visible');
+      document.getElementById('dock-free').classList.add('visible');
+    });
+
+    document.getElementById('tour-btn').addEventListener('click', toggleAutoTour);
+    document.getElementById('free-prev').addEventListener('click', () => focusPhoto(MEMORIES.length - 1));
+    document.getElementById('free-next').addEventListener('click', () => focusPhoto(0));
+    document.getElementById('focus-prev').addEventListener('click', () => focusPhoto((focusedId - 1 + MEMORIES.length) % MEMORIES.length));
+    document.getElementById('focus-next').addEventListener('click', () => focusPhoto((focusedId + 1) % MEMORIES.length));
+    document.getElementById('exit-focus-btn').addEventListener('click', exitFocus);
+
+    document.getElementById('play-btn').addEventListener('click', () => sound.togglePlay());
+    document.getElementById('mute-btn').addEventListener('click', () => sound.toggleMute());
+
+    document.getElementById('drawer-open-btn').addEventListener('click', openDrawer);
+    document.getElementById('drawer-close-btn').addEventListener('click', closeDrawer);
+    document.getElementById('drawer-backdrop').addEventListener('click', closeDrawer);
+
+    document.getElementById('lightbox-btn').addEventListener('click', () => {
+      const m = MEMORIES[focusedId];
+      document.getElementById('lb-img').src = m.activeUrl || m.photo;
+      document.getElementById('lb-title').textContent = `${m.name} · ${m.role}`;
+      document.getElementById('lightbox').classList.add('open');
+    });
+    document.getElementById('lb-close').addEventListener('click', () => {
+      document.getElementById('lightbox').classList.remove('open');
+    });
+
+    // =========================================================================
+    // 11. LOOP ANIMASI 60FPS
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.getElapsedTime();
+
+      // Putar piringan hitam jika musik sedang diputar
+      if (sound.isPlaying()) {
+        vinylDisc.rotation.y -= dt * 1.9;
+      }
+
+      // Animasi partikel debu galeri & kelopak sakura jatuh
+      galleryDust.position.y = Math.sin(t * 0.35) * 0.14;
+      const pAttr = petalGeo.attributes.position;
+      for (let i = 0; i < petalCount; i++) {
+        let y = pAttr.getY(i) - dt * 0.42;
+        let x = pAttr.getX(i) + Math.sin(t + i) * dt * 0.18;
+        if (y < 0.1) { y = 6.8; x = (Math.random() - 0.5) * 24; }
+        pAttr.setXY(i, x, y);
+      }
+      pAttr.needsUpdate = true;
+
+      // Lentera air mengapung pelan & kartu lampu melambai
+      waterLanterns.forEach((wl, idx) => {
+        const a = wl.userData.baseAngle + t * 0.08;
+        wl.position.x = Math.cos(a) * wl.userData.radius;
+        wl.position.z = Math.sin(a) * wl.userData.radius;
+        wl.position.y = 0.06 + Math.sin(t * 1.4 + idx) * 0.015;
+      });
+      stringCards.forEach((card) => {
+        card.rotation.z = Math.sin(t * 1.5 + card.userData.phase) * 0.08;
+      });
+
+      // Api unggun berkedip lembut
+      flame.scale.y = 0.92 + Math.sin(t * 9) * 0.12;
+      fireLight.intensity = 3.3 + Math.sin(t * 7.5) * 0.45;
+
+      // Lentera harapan terbang ke langit malam
+      for (let i = flyingLanterns.length - 1; i >= 0; i--) {
+        const fl = flyingLanterns[i];
+        fl.userData.life += dt;
+        fl.position.x += fl.userData.vx * dt + Math.sin(t + i) * 0.004;
+        fl.position.y += fl.userData.vy * dt;
+        fl.position.z += fl.userData.vz * dt;
+        if (fl.userData.life > 28) {
+          scene.remove(fl);
+          flyingLanterns.splice(i, 1);
+        }
+      }
+
+      // Indikator Click-to-Walk
+      if (walkRingAlpha > 0) {
+        walkRingAlpha = Math.max(0, walkRingAlpha - dt * 1.5);
+        walkRing.material.opacity = walkRingAlpha;
+      }
+
+      // Progress Tur Otomatis
+      if (tourActive && tourStart > 0) {
+        const pct = Math.min(100, ((performance.now() - tourStart) / TOUR_DURATION) * 100);
+        document.getElementById('tour-bar-fill').style.width = `${pct}%`;
+      }
+
+      // Update Kamera
+      if (isFocused) {
+        camera.position.lerp(focusCamPos, 0.075);
+        tempLook.lerp(focusLookAt, 0.085);
+        camera.lookAt(tempLook);
+      } else {
+        currentYaw += (targetYaw - currentYaw) * 0.16;
+        currentPitch += (targetPitch - currentPitch) * 0.16;
+        camera.rotation.y = currentYaw;
+        camera.rotation.x = currentPitch;
+        camera.rotation.z = 0;
+
+        const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 7.2 : 4.8) * dt;
+        const fwd = new THREE.Vector3(-Math.sin(currentYaw), 0, -Math.cos(currentYaw));
+        const rgt = new THREE.Vector3(Math.cos(currentYaw), 0, -Math.sin(currentYaw));
+
+        let moved = false;
+        if (keys['KeyW'] || keys['ArrowUp'] || padState.up) { camera.position.addScaledVector(fwd, speed); moved = true; }
+        if (keys['KeyS'] || keys['ArrowDown'] || padState.down) { camera.position.addScaledVector(fwd, -speed); moved = true; }
+        if (keys['KeyD'] || keys['ArrowRight'] || padState.right) { camera.position.addScaledVector(rgt, speed); moved = true; }
+        if (keys['KeyA'] || keys['ArrowLeft'] || padState.left) { camera.position.addScaledVector(rgt, -speed); moved = true; }
+
+        if (moved) {
+          walkTarget = null;
+        } else if (walkTarget) {
+          if (camera.position.distanceTo(walkTarget) < 0.2) walkTarget = null;
+          else camera.position.lerp(walkTarget, 0.06);
+        }
+
+        applyCollision(camera.position);
+        camera.getWorldDirection(tempLook);
+        tempLook.add(camera.position);
+
+        // Update indikator area (Galeri / Ruang Bebas) secara otomatis saat berjalan
+        const badge = document.getElementById('area-badge');
+        badge.textContent = camera.position.z < -15.2 ? 'Ruang Bebas' : 'Galeri';
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (isFocused) computeFocusView(focusedId);
+    });
+
+    window.onload = () => animate();
+  </script>
+</body>
+</html>
